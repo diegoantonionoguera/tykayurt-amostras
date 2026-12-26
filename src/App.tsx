@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Product } from "./types"
-import { PRODUCTS, FOLDER_SHEETS, BRAND_CONFIG } from "./data/products"
+import type { Product } from "./types"
+import { PRODUCTS, FOLDER_SHEETS } from "./data/products"
+import { BUSINESS_CONFIG, resolveCampaign, track } from "./config"
 import { FrostedFolderLookbook } from "./components/FrostedFolderLookbook"
 import type { ProductSelectionOrigin } from "./components/FrostedFolderLookbook"
 import { TerminalReceipt } from "./components/TerminalReceipt"
@@ -14,9 +15,15 @@ export function App() {
   const [view, setView] = React.useState<"lookbook" | "terminal">("lookbook")
   const [selectedProduct, setSelectedProduct] = React.useState<Product>(PRODUCTS[0])
   const [isFolderOpen, setIsFolderOpen] = React.useState<boolean>(false)
+  const [campaign] = React.useState(() => resolveCampaign(window.location.search))
   const [productTransition, setProductTransition] = React.useState<ProductTransition | null>(null)
   const transitionTimer = React.useRef<number | null>(null)
   const orderSectionRef = React.useRef<HTMLDivElement | null>(null)
+
+  const handleFolderOpenChange = React.useCallback((open: boolean) => {
+    if (open) track("folder_open", { campaign_code: campaign?.code })
+    setIsFolderOpen(open)
+  }, [campaign])
 
   React.useEffect(() => () => {
     if (transitionTimer.current !== null) {
@@ -24,7 +31,6 @@ export function App() {
     }
   }, [])
 
-  // Sincroniza com hash para suporte ao botão 'Voltar' do navegador no celular
   React.useEffect(() => {
     if (view === "terminal") {
       orderSectionRef.current?.focus({ preventScroll: true })
@@ -38,6 +44,7 @@ export function App() {
   }, [view])
 
   const handleSelectProduct = (product: Product, origin: ProductSelectionOrigin) => {
+    track("flavor_select", { flavor_id: product.id, campaign_code: campaign?.code })
     setSelectedProduct(product)
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setView("terminal")
@@ -61,7 +68,7 @@ export function App() {
           {/* Barra Flutuante de Identidade */}
           <div className="brand-float-nav">
             <img src="/images/isologo.jpg" alt="Logo" className="brand-float-logo" />
-            <span className="brand-float-title">{BRAND_CONFIG.name}</span>
+            <span className="brand-float-title">{BUSINESS_CONFIG.brand.name}</span>
             <span className="brand-float-badge">Amostras</span>
           </div>
 
@@ -78,7 +85,7 @@ export function App() {
             paper="#FAF5E9"
             background="#FAF5E9"
             defaultOpen={isFolderOpen}
-            onOpenChange={setIsFolderOpen}
+            onOpenChange={handleFolderOpenChange}
             onSelectProduct={handleSelectProduct}
             height="100svh"
           />
@@ -87,6 +94,7 @@ export function App() {
         <div className="view-transition-wrap order-section" id="pedido" ref={orderSectionRef} tabIndex={-1}>
           <TerminalReceipt
             initialProduct={selectedProduct}
+            campaign={campaign}
           />
         </div>
       )}

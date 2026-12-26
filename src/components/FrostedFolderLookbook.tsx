@@ -1,8 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Product, FolderSheet } from "../types"
+import type { Product, FolderSheet } from "../types"
 import { FOLDER_SHEETS } from "../data/products"
+import { BUSINESS_CONFIG, formatCurrency } from "../config"
 
 export type ProductSelectionOrigin = {
   left: number
@@ -608,7 +609,7 @@ export function FrostedFolderLookbook({
                   {sh.detail ? <span className="ffl-det">{sh.detail}</span> : null}
                   <div className="ffl-action-pill">
                     <span>Escolher sabor</span>
-                    <span>R$ 15,00 →</span>
+                    <span>{formatCurrency(BUSINESS_CONFIG.pricing.couponUnitPrice)} →</span>
                   </div>
                 </div>
               </div>
@@ -631,7 +632,7 @@ export function FrostedFolderLookbook({
                   <p className="ffl-tagline">{line}</p>
                 </div>
                 <div className="ffl-coupon-promo-tag">
-                  <div className="tag-val">R$ 15,00</div>
+                  <div className="tag-val">{formatCurrency(BUSINESS_CONFIG.pricing.couponUnitPrice)}</div>
                   <div className="tag-txt">
                     Cupom especial de 1ª Compra
                     <br />

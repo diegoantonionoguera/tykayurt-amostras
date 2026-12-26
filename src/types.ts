@@ -6,8 +6,6 @@ export type Product = {
   description: string
   image: string
   alt: string
-  regularPrice: number
-  promoPrice: number
   badge?: string
 }
 

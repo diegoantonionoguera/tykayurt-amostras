@@ -1,4 +1,4 @@
-import { Product, FolderSheet } from "../types"
+import type { Product, FolderSheet } from "../types"
 
 export const PRODUCTS: Product[] = [
   {
@@ -9,8 +9,6 @@ export const PRODUCTS: Product[] = [
     description: "Camadas generosas de morangos selecionados e base cremosa tradicional TykaYurt.",
     image: "/images/morango.jpg",
     alt: "Pote de Iogurte Artesanal TykaYurt sabor Morango com pedaços frescos e calda",
-    regularPrice: 20.0,
-    promoPrice: 15.0,
     badge: "Mais Pedido",
   },
   {
@@ -21,8 +19,6 @@ export const PRODUCTS: Product[] = [
     description: "Equilíbrio perfeito entre a acidez natural do abacaxi fresco e a doçura aveludada.",
     image: "/images/abacaxi.jpg",
     alt: "Pote de Iogurte Artesanal TykaYurt sabor Abacaxi com calda em pedaços",
-    regularPrice: 20.0,
-    promoPrice: 15.0,
     badge: "Refrescante",
   },
   {
@@ -33,8 +29,6 @@ export const PRODUCTS: Product[] = [
     description: "Sabor suave e aromático com calda artesanal de pêssegos selecionados.",
     image: "/images/pessego.jpg",
     alt: "Pote de Iogurte Artesanal TykaYurt sabor Pêssego em calda cremosa",
-    regularPrice: 20.0,
-    promoPrice: 15.0,
     badge: "Favorito",
   },
   {
@@ -45,8 +39,6 @@ export const PRODUCTS: Product[] = [
     description: "Frutas escuras antioxidantes com textura densa, cor vibrante e toque rústico.",
     image: "/images/amora.jpg",
     alt: "Pote de Iogurte Artesanal TykaYurt sabor Amora com amoras silvestres",
-    regularPrice: 20.0,
-    promoPrice: 15.0,
     badge: "Silvestre",
   },
 ]
@@ -60,16 +52,3 @@ export const FOLDER_SHEETS: FolderSheet[] = PRODUCTS.map((p) => ({
   detail: p.detail,
   product: p,
 }))
-
-export const BRAND_CONFIG = {
-  name: "TykaYurt",
-  tagline: "Iogurte Artesanal",
-  motto: "Delicie-se sem culpa",
-  whatsappNumber: "554191731323",
-  whatsappDisplay: "(41) 9173-1323",
-  instagram: "@tykayurt_oficial",
-  promoCouponName: "PRIMEIRA COMPRA",
-  promoValue: 15.0,
-  regularValue: 20.0,
-  discountValue: 5.0,
-}
