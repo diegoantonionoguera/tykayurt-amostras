@@ -2,49 +2,62 @@ import * as React from "react"
 import { Product } from "./types"
 import { PRODUCTS, FOLDER_SHEETS, BRAND_CONFIG } from "./data/products"
 import { FrostedFolderLookbook } from "./components/FrostedFolderLookbook"
+import type { ProductSelectionOrigin } from "./components/FrostedFolderLookbook"
 import { TerminalReceipt } from "./components/TerminalReceipt"
+
+type ProductTransition = {
+  product: Product
+  origin: ProductSelectionOrigin
+}
 
 export function App() {
   const [view, setView] = React.useState<"lookbook" | "terminal">("lookbook")
   const [selectedProduct, setSelectedProduct] = React.useState<Product>(PRODUCTS[0])
   const [isFolderOpen, setIsFolderOpen] = React.useState<boolean>(false)
+  const [productTransition, setProductTransition] = React.useState<ProductTransition | null>(null)
+  const transitionTimer = React.useRef<number | null>(null)
+  const orderSectionRef = React.useRef<HTMLDivElement | null>(null)
+
+  React.useEffect(() => () => {
+    if (transitionTimer.current !== null) {
+      window.clearTimeout(transitionTimer.current)
+    }
+  }, [])
 
   // Sincroniza com hash para suporte ao botão 'Voltar' do navegador no celular
   React.useEffect(() => {
-    const handleHash = () => {
-      if (window.location.hash === "#pedido") {
-        setView("terminal")
-      } else {
-        setView("lookbook")
-      }
+    if (view === "terminal") {
+      orderSectionRef.current?.focus({ preventScroll: true })
+      orderSectionRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      })
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" })
     }
+  }, [view])
 
-    if (window.location.hash === "#pedido") {
-      setView("terminal")
-    }
-
-    window.addEventListener("hashchange", handleHash)
-    return () => window.removeEventListener("hashchange", handleHash)
-  }, [])
-
-  const handleSelectProduct = (product: Product) => {
+  const handleSelectProduct = (product: Product, origin: ProductSelectionOrigin) => {
     setSelectedProduct(product)
-    window.location.hash = "pedido"
-    setView("terminal")
-    window.scrollTo({ top: 0, behavior: "smooth" })
-  }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setView("terminal")
+      return
+    }
 
-  const handleBackToLookbook = () => {
-    window.location.hash = ""
-    setView("lookbook")
-    setIsFolderOpen(true) // Mantém a pasta aberta para facilitar explorar outros sabores
-    window.scrollTo({ top: 0, behavior: "smooth" })
+    if (transitionTimer.current !== null) {
+      window.clearTimeout(transitionTimer.current)
+    }
+    setProductTransition({ product, origin })
+    transitionTimer.current = window.setTimeout(() => {
+      setProductTransition(null)
+      setView("terminal")
+      transitionTimer.current = null
+    }, 1050)
   }
 
   return (
     <div className="app-viewport">
-      {view === "lookbook" ? (
-        <div className="view-transition-wrap">
+      <div className="view-transition-wrap" aria-hidden={view !== "lookbook"}>
           {/* Barra Flutuante de Identidade */}
           <div className="brand-float-nav">
             <img src="/images/isologo.jpg" alt="Logo" className="brand-float-logo" />
@@ -61,20 +74,56 @@ export function App() {
             sheets={FOLDER_SHEETS}
             openLabel="Toque para abrir a pasta"
             closeLabel="Fechar pasta"
-            tint="#1d7558"
-            paper="#fff9e9"
-            background="#080b09"
+            tint="#4A2A78"
+            paper="#FAF5E9"
+            background="#FAF5E9"
             defaultOpen={isFolderOpen}
             onOpenChange={setIsFolderOpen}
             onSelectProduct={handleSelectProduct}
             height="100svh"
           />
-        </div>
-      ) : (
-        <div className="view-transition-wrap">
+      </div>
+      {view === "terminal" && (
+        <div className="view-transition-wrap order-section" id="pedido" ref={orderSectionRef} tabIndex={-1}>
           <TerminalReceipt
             initialProduct={selectedProduct}
-            onBackToLookbook={handleBackToLookbook}
+          />
+        </div>
+      )}
+      {productTransition && (
+        <div className="order-transition" role="status" aria-live="polite" aria-atomic="true">
+          <div className="transition-copy">
+            <span>Preparando seu pedido</span>
+            <strong>{productTransition.product.title}</strong>
+          </div>
+          <div className="transition-stage" aria-hidden="true">
+            <div className="transition-printer-top">
+              <div className="transition-printer-brand">
+                <img src="/images/isologo.jpg" alt="" />
+                <span>TykaYurt</span>
+              </div>
+              <div className="transition-printer-screen">
+                <span>pedido artesanal</span>
+                <i />
+              </div>
+            </div>
+            <div className="transition-printer-slot" />
+            <div className="transition-printer-base">
+              <span />
+            </div>
+          </div>
+          <img
+            className="transition-product"
+            src={productTransition.product.image}
+            alt=""
+            style={{
+              "--product-origin-x": `${productTransition.origin.left + productTransition.origin.width / 2}px`,
+              "--product-origin-y": `${productTransition.origin.top + productTransition.origin.height / 2}px`,
+              "--product-origin-width": `${productTransition.origin.width}px`,
+              "--product-origin-height": `${productTransition.origin.height}px`,
+              "--product-travel-x": `${window.innerWidth / 2 - productTransition.origin.left - productTransition.origin.width / 2}px`,
+              "--product-travel-y": `${window.innerHeight / 2 + 53 - productTransition.origin.top - productTransition.origin.height / 2}px`,
+            } as React.CSSProperties}
           />
         </div>
       )}

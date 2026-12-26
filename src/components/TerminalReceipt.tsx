@@ -4,22 +4,25 @@ import { PRODUCTS, BRAND_CONFIG } from "../data/products"
 
 export type TerminalReceiptProps = {
   initialProduct?: Product
-  onBackToLookbook: () => void
 }
 
-export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook }: TerminalReceiptProps) {
-  const [selectedProduct, setSelectedProduct] = React.useState<Product>(initialProduct)
-  const [quantity, setQuantity] = React.useState<number>(1)
+export function TerminalReceipt({ initialProduct = PRODUCTS[0] }: TerminalReceiptProps) {
+  const [flavorQuantities, setFlavorQuantities] = React.useState<Record<string, number>>(() => ({ [initialProduct.id]: 1 }))
   const [deliveryMode, setDeliveryMode] = React.useState<DeliveryMode>("RETIRADA")
   const [customerName, setCustomerName] = React.useState<string>("")
+  const [orderDescription, setOrderDescription] = React.useState<string>("")
   const [orderCode, setOrderCode] = React.useState<string>("TYK-842")
   const [isEmitted, setIsEmitted] = React.useState<boolean>(false)
-  const receiptRef = React.useRef<HTMLDivElement | null>(null)
+  const [actionsReady, setActionsReady] = React.useState<boolean>(false)
+  const [printCycle, setPrintCycle] = React.useState(0)
+  const [isPrinterOpen, setIsPrinterOpen] = React.useState(false)
+  const actionTimer = React.useRef<number | null>(null)
+  const terminalRef = React.useRef<HTMLDivElement | null>(null)
 
   // Atualiza produto selecionado se a prop mudar
   React.useEffect(() => {
     if (initialProduct) {
-      setSelectedProduct(initialProduct)
+      setFlavorQuantities({ [initialProduct.id]: 1 })
     }
   }, [initialProduct])
 
@@ -28,6 +31,28 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
     const randomNum = Math.floor(100 + Math.random() * 900)
     setOrderCode(`TYK-${randomNum}`)
   }, [])
+
+  React.useEffect(() => {
+    const terminal = terminalRef.current
+    if (!terminal) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsPrinterOpen(true)
+        observer.disconnect()
+      }
+    }, { threshold: 0.2 })
+    observer.observe(terminal)
+    return () => observer.disconnect()
+  }, [])
+
+  React.useEffect(() => () => {
+    if (actionTimer.current !== null) window.clearTimeout(actionTimer.current)
+  }, [])
+
+  const orderItems = PRODUCTS
+    .filter((product) => (flavorQuantities[product.id] ?? 0) > 0)
+    .map((product) => ({ product, quantity: flavorQuantities[product.id] }))
+  const unitCount = orderItems.reduce((sum, item) => sum + item.quantity, 0)
 
   const todayStr = React.useMemo(() => {
     const d = new Date()
@@ -38,19 +63,24 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
     })
   }, [])
 
-  // Cálculo: Primeira unidade sai por R$ 15,00 (cupom de primeira compra)
-  // Unidades adicionais saem pelo valor regular R$ 20,00
-  const subtotal = quantity * selectedProduct.regularPrice
-  const discount = BRAND_CONFIG.discountValue // R$ 5,00 de desconto no primeiro
-  const total = Math.max(0, subtotal - discount)
+  // Três unidades formam um combo por R$ 49,90; avulsos mantêm o cupom atual.
+  const subtotal = orderItems.reduce((sum, item) => sum + item.quantity * item.product.regularPrice, 0)
+  const trioCount = Math.floor(unitCount / 3)
+  const remainingUnits = unitCount % 3
+  const total = trioCount > 0
+    ? trioCount * 49.9 + remainingUnits * BRAND_CONFIG.regularValue
+    : Math.max(0, subtotal - Math.min(BRAND_CONFIG.discountValue, subtotal))
+  const discount = Math.max(0, subtotal - total)
 
   const handleEmitirPedido = () => {
     setIsEmitted(true)
-    if (receiptRef.current) {
-      receiptRef.current.style.animation = "none"
-      void receiptRef.current.offsetWidth
-      receiptRef.current.style.animation = "emerge .8s cubic-bezier(.16,1,.3,1)"
-    }
+    setActionsReady(false)
+    setPrintCycle((cycle) => cycle + 1)
+    if (actionTimer.current !== null) window.clearTimeout(actionTimer.current)
+    actionTimer.current = window.setTimeout(() => {
+      setActionsReady(true)
+      actionTimer.current = null
+    }, 5000)
   }
 
   const handlePrint = () => {
@@ -61,26 +91,23 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
   const whatsappUrl = React.useMemo(() => {
     const greeting = customerName ? `Olá TykaYurt, me chamo ${customerName}!` : "Olá TykaYurt!"
     const msg =
-      `${greeting} Acabei de experimentar a amostra e vim pelo QR Code do cartão garantir meu *Cupom de Primeira Compra por R$ 15,00*!\n\n` +
+      `${greeting} Acabei de experimentar a amostra e vim pelo QR Code do cartão garantir meu *Cupom de Primeira Compra*!\n\n` +
       `🍓 *PEDIDO #${orderCode}*\n` +
-      `• ${quantity}x ${selectedProduct.title}\n` +
+      `${orderItems.map((item) => `• ${item.quantity}x ${item.product.title}`).join("\n")}\n` +
+      (orderDescription.trim() ? `• Observações: ${orderDescription.trim()}\n` : "") +
       `• Subtotal: R$ ${subtotal.toFixed(2).replace(".", ",")}\n` +
-      `• Desconto Cupom 1ª Compra: -R$ ${discount.toFixed(2).replace(".", ",")}\n` +
+      `• Desconto promocional: -R$ ${discount.toFixed(2).replace(".", ",")}\n` +
       `• *TOTAL A PAGAR: R$ ${total.toFixed(2).replace(".", ",")}*\n\n` +
-      `📍 *Modalidade:* ${deliveryMode}\n` +
+      `📍 *Modalidade:* ${deliveryMode}${deliveryMode === "ENTREGA" ? " (por conta do cliente)" : ""}\n` +
       `📅 *Data:* ${todayStr}\n\n` +
       `Como posso concluir o pagamento e a retirada?`
 
     return `https://wa.me/${BRAND_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`
-  }, [customerName, orderCode, quantity, selectedProduct, subtotal, discount, total, deliveryMode, todayStr])
+  }, [customerName, orderDescription, orderCode, orderItems, subtotal, discount, total, deliveryMode, todayStr])
 
   return (
     <div className="tr-wrapper">
       <div className="tr-nav-bar">
-        <button type="button" className="tr-back-btn" onClick={onBackToLookbook}>
-          <span className="arrow">←</span>
-          <span>Voltar para as Amostras</span>
-        </button>
         <div className="tr-badge-live">
           <span className="dot" />
           <span>Atendimento Aberto</span>
@@ -89,10 +116,18 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
 
       <div className="tr-container">
         {/* TERMINAL POS */}
-        <div className="tr-terminal">
+        <div ref={terminalRef} className={`tr-terminal${isPrinterOpen ? " is-printer-open" : ""}`}>
+          <div className="tr-printer-brandbar">
+            <img src="/images/isologo.jpg" alt="" />
+            <div className="tr-printer-brandcopy">
+              <strong>TykaYurt</strong>
+              <span>Impressora de pedidos</span>
+            </div>
+            <span className="tr-printer-online"><i /> Online</span>
+          </div>
           <div className="tr-screen">
             <div className="tr-screen-left">
-              <small>Total com Cupom</small>
+              <small>Total do pedido</small>
               <div className="tr-total">R$ {total.toFixed(2).replace(".", ",")}</div>
               <div className="tr-sub-note">
                 (De R$ {subtotal.toFixed(2).replace(".", ",")} por R$ {total.toFixed(2).replace(".", ",")})
@@ -105,54 +140,49 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
             </div>
           </div>
 
-          {/* SELETOR DE SABORES RÁPIDO */}
           <div className="tr-flavor-selector">
-            <label className="tr-label">Sabor Escolhido:</label>
-            <div className="tr-pills">
-              {PRODUCTS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`tr-pill ${selectedProduct.id === p.id ? "active" : ""}`}
-                  onClick={() => setSelectedProduct(p)}
-                >
-                  <img src={p.image} alt="" className="tr-pill-thumb" />
-                  <span>{p.title.replace("Iogurte de ", "")}</span>
-                </button>
-              ))}
+            <label className="tr-label">Escolha seus sabores</label>
+            <p className="tr-flavor-help">Combine como quiser. Ao escolher 3 potes, o total fica R$ 49,90.</p>
+            <div className="tr-flavor-grid">
+              {PRODUCTS.map((product) => {
+                const flavorQuantity = flavorQuantities[product.id] ?? 0
+                return (
+                  <div className={`tr-flavor-option tr-pill-${product.id}${flavorQuantity > 0 ? " active" : ""}`} key={product.id}>
+                    <button
+                      type="button"
+                      className="tr-flavor-pick"
+                      aria-pressed={flavorQuantity > 0}
+                      onClick={() => setFlavorQuantities((current) => ({ ...current, [product.id]: flavorQuantity > 0 ? 0 : 1 }))}
+                    >
+                      <img src={product.image} alt="" />
+                      <span>{product.title.replace("Iogurte de ", "")}</span>
+                      <small>{flavorQuantity > 0 ? "Selecionado" : "Adicionar"}</small>
+                    </button>
+                    {flavorQuantity > 0 && (
+                      <div className="tr-flavor-quantity" aria-label={`Quantidade de ${product.title}`}>
+                        <button type="button" aria-label={`Diminuir ${product.title}`} onClick={() => setFlavorQuantities((current) => ({ ...current, [product.id]: Math.max(0, flavorQuantity - 1) }))}>−</button>
+                        <span>{flavorQuantity}</span>
+                        <button type="button" aria-label={`Aumentar ${product.title}`} onClick={() => setFlavorQuantities((current) => ({ ...current, [product.id]: flavorQuantity + 1 }))}>+</button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="tr-selection-count" aria-live="polite">
+              {unitCount === 0 ? "Adicione pelo menos um sabor para continuar." : `${unitCount} ${unitCount === 1 ? "unidade selecionada" : "unidades selecionadas"}`}
             </div>
           </div>
 
           {/* QUANTIDADE E MODALIDADE */}
           <div className="tr-row-config">
-            <div className="tr-qty-box">
-              <label className="tr-label">Quantidade:</label>
-              <div className="tr-qty-controls">
-                <button
-                  type="button"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
-                  aria-label="Diminuir quantidade"
-                >
-                  -
-                </button>
-                <span>{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity(quantity + 1)}
-                  aria-label="Aumentar quantidade"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
             <div className="tr-mode-box">
               <label className="tr-label">Modalidade:</label>
               <div className="tr-mode-buttons">
                 <button
                   type="button"
                   className={deliveryMode === "RETIRADA" ? "active" : ""}
+                  aria-pressed={deliveryMode === "RETIRADA"}
                   onClick={() => setDeliveryMode("RETIRADA")}
                 >
                   Retirada
@@ -160,11 +190,21 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
                 <button
                   type="button"
                   className={deliveryMode === "ENTREGA" ? "active" : ""}
+                  aria-pressed={deliveryMode === "ENTREGA"}
                   onClick={() => setDeliveryMode("ENTREGA")}
                 >
                   Entrega
                 </button>
               </div>
+              {deliveryMode === "ENTREGA" && (
+                <div className="tr-delivery-notice" role="status" aria-live="polite">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21M12 3C9.5 5.5 8.5 8.5 8.5 12s1 6.5 3.5 9" />
+                  </svg>
+                  <span>A entrega é por conta do cliente.</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -180,8 +220,22 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
             />
           </div>
 
+          <div className="tr-input-box tr-description-box">
+            <label className="tr-label" htmlFor="order-description">Descrição ou observações (opcional):</label>
+            <textarea
+              id="order-description"
+              className="tr-input tr-description"
+              placeholder="Ex.: prefiro retirar depois das 16h"
+              value={orderDescription}
+              onChange={(e) => setOrderDescription(e.target.value)}
+              maxLength={500}
+              rows={3}
+            />
+            <span className="tr-description-count">{orderDescription.length}/500</span>
+          </div>
+
           {/* BOTÃO PRINCIPAL EMITIR */}
-          <button type="button" className="tr-action" onClick={handleEmitirPedido}>
+          <button type="button" className="tr-action" onClick={handleEmitirPedido} disabled={unitCount === 0}>
             {isEmitted ? "Reemitir Cupom" : "Emitir Pedido com Cupom"}
           </button>
 
@@ -189,7 +243,7 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
         </div>
 
         {/* CUPOM FISCAL ARTESANAL */}
-        <div className="tr-receipt" id="cupom" ref={receiptRef}>
+        {isEmitted && <div className="tr-receipt" id="cupom" key={printCycle}>
           <div className="tr-brand">
             <div className="tr-brand-logo-wrap">
               <img src="/images/isologo.jpg" alt="Logo TykaYurt" className="tr-receipt-logo" />
@@ -202,7 +256,7 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
           <hr className="tr-dashed" />
 
           <div className="tr-info">
-            <span>PEDIDO #{orderCode}</span>
+            <span className="tr-order-code">PEDIDO #{orderCode}</span>
             <span>{todayStr}</span>
           </div>
 
@@ -218,15 +272,24 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
             </div>
           )}
 
+          {orderDescription.trim() && (
+            <div className="tr-order-note">
+              <strong>OBSERVAÇÕES</strong>
+              <p>{orderDescription.trim()}</p>
+            </div>
+          )}
+
           <hr className="tr-dashed" />
 
           <div className="tr-products">
-            <div className="tr-product">
-              <span className="tr-product-name">{quantity}x {selectedProduct.title}</span>
-              <span className="tr-product-value">R$ {subtotal.toFixed(2).replace(".", ",")}</span>
-            </div>
+            {orderItems.map((item) => (
+              <div className="tr-product" key={item.product.id}>
+                <span className="tr-product-name">{item.quantity}x {item.product.title}</span>
+                <span className="tr-product-value">R$ {(item.quantity * item.product.regularPrice).toFixed(2).replace(".", ",")}</span>
+              </div>
+            ))}
             <div className="tr-coupon-line">
-              <span className="tr-coupon-desc">★ CUPOM 1ª COMPRA</span>
+              <span className="tr-coupon-desc">★ DESCONTO PROMOCIONAL</span>
               <span className="tr-coupon-val">-R$ {discount.toFixed(2).replace(".", ",")}</span>
             </div>
           </div>
@@ -240,7 +303,7 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
             </div>
 
             <div>
-              <span>Desconto Amostra</span>
+              <span>Desconto primeira compra</span>
               <span className="tr-discount-badge">-R$ {discount.toFixed(2).replace(".", ",")}</span>
             </div>
 
@@ -274,7 +337,7 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
           </div>
 
           {/* BOTÕES DE AÇÃO APÓS EMITIR O CUPOM */}
-          <div className="tr-receipt-actions">
+          {actionsReady ? <div className="tr-receipt-actions tr-actions-ready">
             <a
               href={whatsappUrl}
               target="_blank"
@@ -294,10 +357,14 @@ export function TerminalReceipt({ initialProduct = PRODUCTS[0], onBackToLookbook
               </svg>
               <span>Imprimir / Salvar Cupom</span>
             </button>
-          </div>
+          </div> : <div className="tr-printing-state" role="status" aria-live="polite">
+            <span className="tr-printing-indicator" aria-hidden="true" />
+            <span>Imprimindo seu cupom…</span>
+            <div className="tr-printing-progress" aria-hidden="true"><span /></div>
+          </div>}
 
           <div className="tr-bottom" aria-hidden="true"></div>
-        </div>
+        </div>}
       </div>
     </div>
   )

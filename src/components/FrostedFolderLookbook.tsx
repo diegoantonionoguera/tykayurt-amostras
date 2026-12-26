@@ -4,6 +4,13 @@ import * as React from "react"
 import { Product, FolderSheet } from "../types"
 import { FOLDER_SHEETS } from "../data/products"
 
+export type ProductSelectionOrigin = {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
 /* Frosted Folder Lookbook: a translucent plastic document folder on a dark table. It turns
    toward the pointer, a sheen crosses the plastic and the clips catch the light. Hovering
    lifts the prints inside. Opening it pulls the binder clip off, swings the cover round its
@@ -24,7 +31,7 @@ export type FrostedFolderLookbookProps = {
   background?: string
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
-  onSelectProduct?: (product: Product) => void
+  onSelectProduct?: (product: Product, origin: ProductSelectionOrigin) => void
   height?: string
   className?: string
 }
@@ -211,59 +218,63 @@ const NOISE =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>\")"
 
 const CSS =
-  ".ffl-root{position:relative;overflow:hidden;width:100%;background:var(--ffl-bg);color:#dff3f6;font-family:'DM Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;isolation:isolate}" +
+  ".ffl-root{position:relative;overflow:hidden;width:100%;background:var(--ffl-bg);color:#3A3131;font-family:'Open Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;isolation:isolate}" +
   ".ffl-root img{max-width:none}" +
   ".ffl-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 50% at 50% 48%,color-mix(in srgb,var(--ffl-tint) 18%,transparent),transparent 75%)}" +
   ".ffl-rig{position:absolute;inset:0;perspective:1900px}" +
   ".ffl-shell{position:absolute;left:0;top:0;perspective:2600px;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
-  ".ffl-back{position:absolute;inset:0;z-index:1;border-radius:3px 12px 12px 3px;background:linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 42%,#05221b),#062e24 35%,#041a14 70%,color-mix(in srgb,var(--ffl-tint) 48%,#05221b));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ffl-tint) 40%,transparent),0 40px 90px -30px rgba(0,0,0,.85)}" +
-  ".ffl-tab{position:absolute;z-index:1;left:100%;top:50%;width:3.8%;height:26%;margin-left:-1px;border-radius:0 8px 8px 0;background:linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 65%,#062e24),color-mix(in srgb,var(--ffl-tint) 38%,#062e24));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ffl-tint) 70%,#fff)}" +
-  ".ffl-paper{position:absolute;z-index:1;border-radius:3px;background:linear-gradient(180deg,#faf7ee,#eee8d7);box-shadow:0 0 0 1px rgba(20,50,40,.12),0 6px 18px -8px rgba(0,0,0,.5)}" +
-  ".ffl-ruled:after{content:'';position:absolute;inset:9% 11% 12%;background:repeating-linear-gradient(180deg,transparent 0 3.2%,rgba(21,91,69,.09) 3.2% 3.5%)}" +
+  ".ffl-back{position:absolute;inset:0;z-index:1;border-radius:3px 12px 12px 3px;background:linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 42%,#281A33),#4A2A78 35%,#281A33 70%,color-mix(in srgb,var(--ffl-tint) 48%,#281A33));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ffl-tint) 40%,transparent),0 40px 90px -30px rgba(0,0,0,.85)}" +
+  ".ffl-tab{position:absolute;z-index:1;left:100%;top:50%;width:3.8%;height:26%;margin-left:-1px;border-radius:0 8px 8px 0;background:linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 65%,#4A2A78),color-mix(in srgb,var(--ffl-tint) 38%,#4A2A78));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ffl-tint) 70%,#fff)}" +
+  ".ffl-paper{position:absolute;z-index:1;border-radius:3px;background:linear-gradient(180deg,#FAF5E9,#DCC9A6);box-shadow:0 0 0 1px rgba(74,42,120,.12),0 6px 18px -8px rgba(0,0,0,.5)}" +
+  ".ffl-ruled:after{content:'';position:absolute;inset:9% 11% 12%;background:repeating-linear-gradient(180deg,transparent 0 3.2%,rgba(76,142,61,.12) 3.2% 3.5%)}" +
   ".ffl-sheet{position:absolute;left:0;top:0;z-index:2;cursor:default;-webkit-tap-highlight-color:transparent}" +
   ".ffl-open .ffl-sheet{cursor:pointer}" +
-  ".ffl-in{position:absolute;inset:0;display:flex;flex-direction:column;padding:var(--ffl-m);background:var(--ffl-paper);border-radius:4px;box-shadow:0 0 0 1px rgba(10,40,30,.18),0 12px 28px -10px rgba(0,0,0,.68);transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,border-color .32s}" +
-  ".ffl-photo{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:#0d261e;border-radius:2px}" +
+  ".ffl-in{position:absolute;inset:0;display:flex;flex-direction:column;padding:var(--ffl-m);background:var(--ffl-paper);border-radius:4px;box-shadow:0 0 0 1px rgba(74,42,120,.18),0 12px 28px -10px rgba(0,0,0,.68);transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,border-color .32s}" +
+  ".ffl-photo{position:relative;flex:1 1 0;min-height:0;overflow:hidden;background:#281A33;border-radius:2px}" +
   ".ffl-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}" +
-  ".ffl-sheet-badge{position:absolute;top:6px;left:6px;background:rgba(21,91,69,.92);color:#effff4;font-size:8.5px;font-weight:700;padding:2.5px 6px;border-radius:4px;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 2px 6px rgba(0,0,0,.3)}" +
-  ".ffl-cap{flex:none;display:grid;grid-template-columns:1fr;row-gap:2px;padding-top:var(--ffl-m);color:#192e26;font-size:var(--ffl-c);line-height:1.2}" +
+  ".ffl-sheet-badge{position:absolute;top:6px;left:6px;background:rgba(74,42,120,.92);color:#FAF5E9;font-size:8.5px;font-weight:700;padding:2.5px 6px;border-radius:4px;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 2px 6px rgba(0,0,0,.3)}" +
+  ".ffl-cap{flex:none;display:grid;grid-template-columns:1fr;row-gap:2px;padding-top:var(--ffl-m);color:#3A3131;font-size:var(--ffl-c);line-height:1.2}" +
   ".ffl-cap-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px}" +
-  ".ffl-name{font-weight:700;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#122e23}" +
-  ".ffl-code{font-family:'DM Mono',monospace;font-size:.72em;letter-spacing:.06em;text-transform:uppercase;color:#456b5d;white-space:nowrap;flex-shrink:0}" +
-  ".ffl-det{font-size:.78em;color:#5a796e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".ffl-action-pill{margin-top:4px;display:flex;align-items:center;justify-content:space-between;background:#155b45;color:#fff;padding:4px 7px;border-radius:5px;font-size:9px;font-weight:600;letter-spacing:.01em;transition:background .2s}" +
-  ".ffl-open .ffl-sheet:hover .ffl-in{transform:translateY(-10px) scale(1.02);box-shadow:0 0 0 2px #55e6a0,0 28px 50px -12px rgba(0,0,0,.8)}" +
-  ".ffl-open .ffl-sheet:hover .ffl-action-pill{background:#117556}" +
+  ".ffl-name{font-weight:700;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4A2A78}" +
+  ".ffl-code{font-family:'DM Mono',monospace;font-size:.72em;letter-spacing:.06em;text-transform:uppercase;color:#4C8E3D;white-space:nowrap;flex-shrink:0}" +
+  ".ffl-det{font-size:.78em;color:#7AA35A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".ffl-action-pill{margin-top:4px;display:flex;align-items:center;justify-content:space-between;background:#4C8E3D;color:#fff;padding:4px 7px;border-radius:5px;font-size:9px;font-weight:600;letter-spacing:.01em;transition:background .2s}" +
+  ".ffl-open .ffl-sheet:hover .ffl-in{transform:translateY(-10px) scale(1.02);box-shadow:0 0 0 2px #7AA35A,0 28px 50px -12px rgba(0,0,0,.8)}" +
+  ".ffl-open .ffl-sheet:hover .ffl-action-pill{background:#3B7133}" +
+  ".ffl-open .ffl-sheet:active .ffl-in,.ffl-open .ffl-sheet:focus-visible .ffl-in{outline:2px solid #4C8E3D;outline-offset:2px;box-shadow:0 0 0 3px rgba(76,142,61,.2),0 20px 40px -12px rgba(0,0,0,.45)}" +
+  ".ffl-sheet-morango .ffl-sheet-badge{background:#D6333A}.ffl-sheet-abacaxi .ffl-sheet-badge{background:#7AA35A}.ffl-sheet-pessego .ffl-sheet-badge{background:#C8784B}.ffl-sheet-amora .ffl-sheet-badge{background:#4A2A78}" +
+  ".ffl-name,.ffl-title,.ffl-subtitle,.ffl-logo-meta strong{font-family:'Lobster',cursive;font-weight:400;letter-spacing:0}" +
+  ".ffl-name{font-size:1.12em}.ffl-det{font-family:'Open Sans',sans-serif}" +
   ".ffl-cover{position:absolute;z-index:3;top:0;bottom:0;right:0;border-radius:2px 12px 12px 2px;" +
   "background:linear-gradient(90deg,color-mix(in srgb,var(--ffl-tint) 32%,transparent),transparent 9%,transparent 93%,color-mix(in srgb,var(--ffl-tint) 28%,transparent))," +
-  "linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 54%,rgba(7,40,32,.55)),rgba(6,36,28,.94) 18%,rgba(4,22,17,.98) 56%,rgba(5,32,25,.94) 80%,color-mix(in srgb,var(--ffl-tint) 64%,rgba(4,28,21,.75)));" +
+  "linear-gradient(180deg,color-mix(in srgb,var(--ffl-tint) 54%,rgba(74,42,120,.42)),rgba(40,26,51,.94) 18%,rgba(40,26,51,.98) 56%,rgba(40,26,51,.94) 80%,color-mix(in srgb,var(--ffl-tint) 64%,rgba(74,42,120,.75)));" +
   "-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ffl-tint) 65%,transparent),inset 0 0 50px color-mix(in srgb,var(--ffl-tint) 25%,transparent)}" +
   ".ffl-cover:before{content:'';position:absolute;inset:0;border-radius:inherit;background-image:" + "NOISE_URL" + ";opacity:.12;mix-blend-mode:overlay;pointer-events:none}" +
-  ".ffl-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,transparent 20%,rgba(210,255,235,var(--ffl-fl)) 50%,transparent 80%),radial-gradient(60% 46% at var(--ffl-lx) var(--ffl-ly),rgba(215,255,238,.32),rgba(215,255,238,.08) 46%,transparent 70%)}" +
+  ".ffl-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,transparent 20%,rgba(250,245,233,var(--ffl-fl)) 50%,transparent 80%),radial-gradient(60% 46% at var(--ffl-lx) var(--ffl-ly),rgba(244,198,208,.32),rgba(244,198,208,.08) 46%,transparent 70%)}" +
   ".ffl-face{position:absolute;inset:0;padding:8% 10% 6% 14%;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box}" +
   ".ffl-cover-top{display:flex;flex-direction:column;gap:8px;max-width:88%}" +
-  ".ffl-logo-card{display:inline-flex;align-items:center;gap:10px;background:rgba(255,249,233,.96);padding:5px 11px 5px 6px;border-radius:12px;width:max-content;box-shadow:0 6px 16px rgba(0,0,0,.35)}" +
+  ".ffl-logo-card{display:inline-flex;align-items:center;gap:10px;background:rgba(250,245,233,.96);padding:5px 11px 5px 6px;border-radius:12px;width:max-content;box-shadow:0 6px 16px rgba(0,0,0,.35)}" +
   ".ffl-logo-card img{width:42px;height:42px;border-radius:8px;object-fit:cover;display:block}" +
   ".ffl-logo-meta{display:flex;flex-direction:column;line-height:1.15}" +
-  ".ffl-logo-meta strong{font-size:12px;font-weight:800;color:#30104f;letter-spacing:-.02em}" +
-  ".ffl-logo-meta span{font-size:8px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#155b45}" +
+  ".ffl-logo-meta strong{font-size:12px;font-weight:800;color:#4A2A78;letter-spacing:-.02em}" +
+  ".ffl-logo-meta span{font-size:8px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4A2A78}" +
   ".ffl-head{display:flex;flex-direction:column;gap:4px;margin-top:6px}" +
-  ".ffl-title{margin:0;font-size:var(--ffl-t);font-weight:700;letter-spacing:-.02em;line-height:1.12;color:#f3fff8}" +
-  ".ffl-subtitle{margin:0;font-size:calc(var(--ffl-t) * 1.05);font-weight:800;letter-spacing:-.01em;color:#55e6a0;line-height:1.1}" +
-  ".ffl-tagline{margin:3px 0 0;font-size:var(--ffl-s);color:rgba(223,250,238,.85);letter-spacing:.08em;text-transform:uppercase}" +
-  ".ffl-coupon-promo-tag{margin-top:8px;background:linear-gradient(135deg,rgba(255,244,220,.96),rgba(255,235,190,.94));color:#153d2d;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 20px rgba(0,0,0,.4)}" +
-  ".ffl-coupon-promo-tag .tag-val{font-size:13px;font-weight:800;color:#0b2b1e;white-space:nowrap}" +
+  ".ffl-title{margin:0;font-size:var(--ffl-t);font-weight:700;letter-spacing:-.02em;line-height:1.12;color:#FAF5E9}" +
+  ".ffl-subtitle{margin:0;font-size:calc(var(--ffl-t) * 1.05);font-weight:800;letter-spacing:-.01em;color:#7AA35A;line-height:1.1}" +
+  ".ffl-tagline{margin:3px 0 0;font-size:var(--ffl-s);color:rgba(250,245,233,.85);letter-spacing:.08em;text-transform:uppercase}" +
+  ".ffl-coupon-promo-tag{margin-top:8px;background:linear-gradient(135deg,rgba(220,201,166,.96),rgba(250,245,233,.94));color:#281A33;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 20px rgba(0,0,0,.4)}" +
+  ".ffl-coupon-promo-tag .tag-val{font-size:13px;font-weight:800;color:#4A2A78;white-space:nowrap}" +
   ".ffl-coupon-promo-tag .tag-txt{font-size:9px;font-weight:600;line-height:1.2}" +
   ".ffl-foot{display:flex;align-items:center;justify-content:space-between;gap:6%;margin-top:auto}" +
-  ".ffl-foot p{margin:0;flex:none;text-transform:uppercase;font-size:var(--ffl-s);letter-spacing:.25em;line-height:1;color:rgba(223,248,238,.75)}" +
+  ".ffl-foot p{margin:0;flex:none;text-transform:uppercase;font-size:var(--ffl-s);letter-spacing:.25em;line-height:1;color:rgba(250,245,233,.75)}" +
   ".ffl-mark{flex:0 1 54%;min-width:0;height:auto;display:block;overflow:visible}" +
-  ".ffl-spine{position:absolute;z-index:4;left:0;top:0;bottom:0;border-radius:3px 0 0 3px;pointer-events:none;background:linear-gradient(90deg,rgba(240,252,248,.92),rgba(180,230,210,.62) 30%,rgba(230,250,242,.74) 34%,rgba(140,210,185,.5) 63%,rgba(220,248,238,.6) 67%,rgba(110,190,165,.36));box-shadow:inset 1px 0 0 rgba(250,254,252,.8),-10px 0 26px -12px rgba(180,240,215,.4)}" +
+  ".ffl-spine{position:absolute;z-index:4;left:0;top:0;bottom:0;border-radius:3px 0 0 3px;pointer-events:none;background:linear-gradient(90deg,rgba(250,245,233,.92),rgba(220,201,166,.62) 30%,rgba(250,245,233,.74) 34%,rgba(184,163,214,.5) 63%,rgba(220,201,166,.6) 67%,rgba(167,158,147,.36));box-shadow:inset 1px 0 0 rgba(250,245,233,.8),-10px 0 26px -12px rgba(184,163,214,.4)}" +
   ".ffl-pclip{position:absolute;left:5.6%;overflow:visible;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}" +
   ".ffl-bclip{position:absolute;z-index:9;left:0;top:0;overflow:visible;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}" +
-  ".ffl-hint{position:absolute;left:0;right:0;margin:0 auto;width:max-content;display:flex;align-items:center;gap:.9em;padding:8px 18px;border:1px solid rgba(85,230,160,.25);background:rgba(10,30,22,.6);backdrop-filter:blur(10px);cursor:pointer;color:rgba(223,248,238,.85);font:inherit;font-size:11px;font-weight:600;line-height:1;letter-spacing:.22em;text-transform:uppercase;border-radius:999px;transition:all .25s;box-shadow:0 6px 16px rgba(0,0,0,.4)}" +
-  ".ffl-hint:hover{color:#fff;background:rgba(21,91,69,.85);border-color:#55e6a0;transform:translateY(-1px)}" +
-  ".ffl-hint:focus-visible{outline:2px solid #55e6a0;outline-offset:2px}" +
-  ".ffl-hint i{display:block;width:7px;height:7px;border-radius:50%;background:#55e6a0;box-shadow:0 0 10px #55e6a0}" +
+  ".ffl-hint{position:absolute;left:0;right:0;margin:0 auto;width:max-content;display:flex;align-items:center;gap:.9em;padding:8px 18px;border:1px solid rgba(122,163,90,.25);background:rgba(40,26,51,.6);backdrop-filter:blur(10px);cursor:pointer;color:rgba(250,245,233,.85);font:inherit;font-size:11px;font-weight:600;line-height:1;letter-spacing:.22em;text-transform:uppercase;border-radius:999px;transition:all .25s;box-shadow:0 6px 16px rgba(0,0,0,.4)}" +
+  ".ffl-hint:hover{color:#fff;background:rgba(74,42,120,.85);border-color:#7AA35A;transform:translateY(-1px)}" +
+  ".ffl-hint:focus-visible{outline:2px solid #7AA35A;outline-offset:2px}" +
+  ".ffl-hint i{display:block;width:7px;height:7px;border-radius:50%;background:#7AA35A;box-shadow:0 0 10px #7AA35A}" +
   "@media (prefers-reduced-motion:reduce){.ffl-in,.ffl-hint{transition:none}.ffl-open .ffl-sheet:hover .ffl-in{transform:none}}"
 
 const STYLE = CSS.replace("NOISE_URL", NOISE)
@@ -277,15 +288,26 @@ export function FrostedFolderLookbook({
   sheets = FOLDER_SHEETS,
   openLabel = "Toque para abrir a pasta",
   closeLabel = "Fechar pasta",
-  tint = "#1d7558",
-  paper = "#fff9e9",
-  background = "#080b09",
+  tint = "#4A2A78",
+  paper = "#FAF5E9",
+  background = "#FAF5E9",
   defaultOpen = false,
   onOpenChange,
   onSelectProduct,
   height = "100svh",
   className,
 }: FrostedFolderLookbookProps) {
+  const selectProduct = (product: Product, element: HTMLElement) => {
+    const photo = element.querySelector<HTMLElement>(".ffl-photo") || element
+    const rect = photo.getBoundingClientRect()
+    onSelectProduct?.(product, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    })
+  }
+
   const list = React.useMemo(() => sheets.slice(0, 4), [sheets])
   const n = list.length
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "")
@@ -545,7 +567,7 @@ export function FrostedFolderLookbook({
               ref={(el) => {
                 sheetRefs.current[i] = el
               }}
-              className="ffl-sheet"
+              className={`ffl-sheet${sh.id ? ` ffl-sheet-${sh.id}` : ""}`}
               style={{ width: pw, height: L ? L.ph : 0 }}
               role="button"
               tabIndex={open ? 0 : -1}
@@ -554,14 +576,14 @@ export function FrostedFolderLookbook({
               onClick={(e) => {
                 if (m.current.open) {
                   e.stopPropagation()
-                  onSelectProduct?.(sh.product)
+                  selectProduct(sh.product, e.currentTarget)
                 }
               }}
               onKeyDown={(e) => {
                 if (open && (e.key === "Enter" || e.key === " ")) {
                   e.stopPropagation()
                   e.preventDefault()
-                  onSelectProduct?.(sh.product)
+                  selectProduct(sh.product, e.currentTarget)
                 }
               }}
             >
@@ -624,9 +646,9 @@ export function FrostedFolderLookbook({
                     <defs>
                       <linearGradient id={uid + "c"} x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0" stopColor="#ffffff" />
-                        <stop offset=".42" stopColor="#a9c3ca" />
-                        <stop offset=".56" stopColor="#f4fdff" />
-                        <stop offset="1" stopColor="#7fa3ad" />
+                        <stop offset=".42" stopColor="#B8A3D6" />
+                        <stop offset=".56" stopColor="#FAF5E9" />
+                        <stop offset="1" stopColor="#A79E93" />
                       </linearGradient>
                       <filter id={uid + "f"} x="-8%" y="-30%" width="116%" height="160%" colorInterpolationFilters="sRGB">
                         <feTurbulence type="fractalNoise" baseFrequency="0.016 0.03" numOctaves="2" seed="4" result="n" />
@@ -665,11 +687,11 @@ export function FrostedFolderLookbook({
               <svg className="ffl-pclip" viewBox="0 0 24 94" width={pcH * (24 / 94)} height={pcH} style={{ top: -pcH * 0.13 }} aria-hidden="true">
                 <defs>
                   <linearGradient ref={gradRef} id={uid + "p"} x1="0" y1="0" x2="1" y2="0" gradientTransform="rotate(18 .5 .5)">
-                    <stop offset="0" stopColor="#8fa1a6" />
-                    <stop offset=".3" stopColor="#f6fbfc" />
-                    <stop offset=".5" stopColor="#7c8d92" />
-                    <stop offset=".72" stopColor="#eef6f7" />
-                    <stop offset="1" stopColor="#6d7d82" />
+                    <stop offset="0" stopColor="#A79E93" />
+                    <stop offset=".3" stopColor="#FAF5E9" />
+                    <stop offset=".5" stopColor="#DCC9A6" />
+                    <stop offset=".72" stopColor="#FAF5E9" />
+                    <stop offset="1" stopColor="#A79E93" />
                   </linearGradient>
                 </defs>
                 <path d="M9 26V72a4.5 4.5 0 0 0 9 0V12a8 8 0 0 0-16 0V80a10 10 0 0 0 20 0V30" fill="none" stroke={"url(#" + uid + "p)"} strokeWidth="2.1" strokeLinecap="round" />
@@ -688,14 +710,14 @@ export function FrostedFolderLookbook({
           >
             <defs>
               <linearGradient id={uid + "w"} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#f3f8f9" />
-                <stop offset=".5" stopColor="#8b9a9f" />
-                <stop offset="1" stopColor="#dfe9eb" />
+                <stop offset="0" stopColor="#FAF5E9" />
+                <stop offset=".5" stopColor="#A79E93" />
+                <stop offset="1" stopColor="#DCC9A6" />
               </linearGradient>
               <linearGradient id={uid + "b"} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#2c3134" />
-                <stop offset=".35" stopColor="#0c0e0f" />
-                <stop offset="1" stopColor="#1b1f21" />
+                <stop offset="0" stopColor="#4A2A78" />
+                <stop offset=".35" stopColor="#281A33" />
+                <stop offset="1" stopColor="#3A3131" />
               </linearGradient>
               <linearGradient id={uid + "g"} x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
@@ -711,7 +733,7 @@ export function FrostedFolderLookbook({
             <g clipPath={"url(#" + uid + "k)"}>
               <rect ref={glossRef} x="86" y="5" width="9" height="54" fill={"url(#" + uid + "g)"} />
             </g>
-            <path d="M76 5v54" stroke="#3b4246" strokeWidth="1.4" />
+            <path d="M76 5v54" stroke="#4A2A78" strokeWidth="1.4" />
           </svg>
         </div>
       </div>
