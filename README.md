@@ -1,6 +1,6 @@
 # TykaYurt — Landing Page QR Code (Amostras & Cupom de 1ª Compra)
 
-Landing page interativa mobile-first desenvolvida em React + TypeScript + Vite para os cartões com QR Code da **TykaYurt**.
+Landing page interativa mobile-first desenvolvida em React + TypeScript + Vite para os cartões com QR Code da **TykaYurt**..
 
 ## Fluxo do Cliente
 1. **Capa Translúcida 3D (`FrostedFolderLookbook`)**: Abre com física de molas, reflexo translúcido, clipe metálico e apresentação dos 4 sabores artesanais (**Morango, Abacaxi, Pêssego e Amora**).
