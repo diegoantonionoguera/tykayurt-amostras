@@ -1,0 +1,46 @@
+{
+  "type": "exploded",
+  "title": "Pote TykaYurt — vista explodida",
+  "subtitle": "Sequência: tampa, iogurte, geleia e pote com etiqueta aplicada",
+  "lang": "pt-BR",
+  "motion": "reveal",
+  "skin": "dark",
+  "size": "slide",
+  "parts": [
+    {
+      "label": "Pote + etiqueta",
+      "sub": "Pote vazio; etiqueta colada à embalagem",
+      "w": 250,
+      "d": 170,
+      "t": 95,
+      "r": 24,
+      "kind": "housing"
+    },
+    {
+      "label": "Geleia",
+      "sub": "Camada de fruta; proporcional ao iogurte",
+      "w": 178,
+      "d": 140,
+      "t": 40,
+      "r": 55,
+      "focal": true
+    },
+    {
+      "label": "Iogurte",
+      "sub": "Camada cremosa superior",
+      "w": 178,
+      "d": 140,
+      "t": 40,
+      "r": 55
+    },
+    {
+      "label": "Tampa",
+      "sub": "Plástico transparente com encaixe",
+      "w": 250,
+      "d": 170,
+      "t": 14,
+      "r": 28,
+      "kind": "lid"
+    }
+  ]
+}
